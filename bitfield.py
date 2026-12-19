@@ -15,14 +15,8 @@ bit_field_info = namedtuple("bit_field_info", "name position valid_values descri
 
 
 @micropython.native
-#def _bitmask(bit_rng: range) -> int:
-#    """возвращает битовую маску по занимаемым битам"""
-#    # if bit_rng.step < 0 or bit_rng.start <= bit_rng.stop:
-#    #    raise ValueError(f"_bitmask: {bit_rng.start}; {bit_rng.stop}; {bit_rng.step}")
-#    return sum(map(lambda x: 2 ** x, bit_rng))
-
-@micropython.native
 def _bitmask(bit_rng: range) -> int:
+    """возвращает битовую маску по занимаемым битам"""
     start = bit_rng.start
     stop = bit_rng.stop
     step = bit_rng.step
@@ -41,16 +35,9 @@ def _bitmask(bit_rng: range) -> int:
         lo = stop + 1  # первый элемент снизу
         hi = start
 
-    # Теперь lo <= hi — реальные границы битов
+    # Теперь lo <= hi - реальные границы битов
     return ((1 << (hi - lo + 1)) - 1) << lo
 
-#def _bitmask(bit_rng: range) -> int:
-#    """Возвращает битовую маску по занимаемым битам (только для step=1 и start < stop)."""
-#    check_value(value=bit_rng.step, valid_range=(1,), error_str="Поддерживается только step=1!")
-#    start, stop = bit_rng.start, bit_rng.stop
-#    if start >= stop:
-#        raise ValueError("rng.start должен быть меньше rng.stop!")
-#    return ((1 << (stop - start)) - 1) << start
 
 class BitFields:
     """Хранилище информации о битовых полях с доступом по индексу."""
@@ -62,7 +49,7 @@ class BitFields:
         - вложенного: ((все bit_field_info, все bit_field_info), (все bit_field_info, все bit_field_info))."""
         for item in items:
             if isinstance(item, tuple) and item and type(item[0]) is bit_field_info:
-                # Это группа полей — обходим её
+                # Это группа полей - обходим её
                 for field in item:
                     yield field
             else:
@@ -105,11 +92,11 @@ class BitFields:
         for item in self._fields_info:
             # print(f"DBG:_by_name: {type(item)}, {type(self._fields_info)}")
             if type(item) is bit_field_info:
-                # item — это отдельное поле
+                # item - это отдельное поле
                 if name == item.name:
                     return item
             else:
-                # item — это кортеж, содержащий bit_field_info: (f1, f2, ...), перебираю
+                # item - это кортеж, содержащий bit_field_info: (f1, f2, ...), перебираю
                 found = _find_in_tuple(item)
                 if found is not None:
                     return found
@@ -124,14 +111,14 @@ class BitFields:
             return self._by_name(key)
 
         if isinstance(key, int):
-            # Поддержка индекса — только если структура плоская
+            # Поддержка индекса - только если структура плоская
             items = self._fields_info
             if not items:
                 raise IndexError("Кортеж пуст!")
             if isinstance(items[0], bit_field_info):
-                # Плоский кортеж — индексация разрешена
+                # Плоский кортеж - индексация разрешена
                 return items[key]
-            # Вложенная структура — индексация не поддерживается
+            # Вложенная структура - индексация не поддерживается
             raise TypeError(
                 "Доступ по индексу не поддерживается для вложенных кортежей. Вместо этого используйте имя поля!")
 
@@ -184,7 +171,19 @@ class BitFields:
         self.set_field_value(value=value, source=None, field=field_name, validate=True)  # *
 
     def _get_source(self, source: int | None) -> int:
-        return source if source else self._source_val
+        """Возвращает исходное значение, в котором будет изменяться битовое поле.
+
+        Если source is None, используется внутреннее значение хранилища self._source_val.
+        Если source - целое число, оно возвращается как есть.
+
+        Внимание: проверка выполняется по is not None!
+        Ноль (0) - это вполне возможное значение аппаратного регистра (например: режим sleep,
+        пропуск измерения канала, выключенный IIR-фильтр), а не признак
+        отсутствия аргумента.
+
+        :param source: значение регистра-источника или None для self._source_val.
+        :return: значение, на базе которого будет изменяться битовое поле."""
+        return source if source is not None else self._source_val
 
     @property
     def source(self) -> int:
@@ -222,7 +221,7 @@ class BitFields:
             name (str): имя битового поля.
 
         Возвращает:
-            bool: True — поле найдено, False — не найдено.
+            bool: True - поле найдено, False - не найдено.
         """
         return self._by_name(name) is not None
 
